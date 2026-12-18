@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:mui/mui.dart';
 import 'package:video_player/video_player.dart';
 
@@ -19,7 +20,35 @@ class VideoPlayerPluginPort implements VideoPlaybackPort {
 
   bool _closed = false;
 
-  Widget buildSurface() => VideoPlayer(_controller);
+  Widget buildSurface() {
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: _controller,
+      builder: (context, v, _) {
+        if (!v.isInitialized || v.size.width <= 0 || v.size.height <= 0) {
+          return VideoPlayer(_controller);
+        }
+
+        final int quarterTurns = (v.rotationCorrection ~/ 90) % 4;
+        final bool isRotated = quarterTurns.isOdd;
+
+        final double rawW = v.size.width;
+        final double rawH = v.size.height;
+        final double displayW = isRotated ? rawH : rawW;
+        final double displayH = isRotated ? rawW : rawH;
+
+        return Center(
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: displayW,
+              height: displayH,
+              child: VideoPlayer(_controller),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   void _emit() {
     if (_closed) return;
@@ -41,7 +70,6 @@ class VideoPlayerPluginPort implements VideoPlaybackPort {
       duration: v.duration,
       width: v.size.width.round(),
       height: v.size.height.round(),
-      // rotationDegrees 必须原样带出：value.size/aspectRatio 不应用它，Android textureView 给的是编码朝向
       rotationDegrees: v.rotationCorrection,
       errorMessage: v.hasError
           ? (v.errorDescription ?? 'unknown player error')
